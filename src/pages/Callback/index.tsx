@@ -1,21 +1,38 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Phone, Star, MessageSquare, AlertCircle, User, Clock, CheckCircle, Clock3 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { PriorityBadge } from '@/components/ui/Badges';
+import CallbackModal from '@/components/ui/CallbackModal';
+import type { Ticket } from '@/types';
 
 const Callback = () => {
-  const { tickets, callbackRecords, setSelectedTicket, setTicketDrawerOpen } = useAppStore();
+  const { tickets, callbackRecords, setSelectedTicket, setTicketDrawerOpen, dashboardStats } = useAppStore();
   const [activeTab, setActiveTab] = useState<'pending' | 'completed'>('pending');
+  const [callbackModalOpen, setCallbackModalOpen] = useState(false);
+  const [callbackTicket, setCallbackTicket] = useState<Ticket | null>(null);
 
-  const completedTickets = tickets.filter((t) =>
-    callbackRecords.some((c) => c.ticketId === t.id)
+  const completedTickets = useMemo(
+    () => tickets.filter((t) => callbackRecords.some((c) => c.ticketId === t.id)),
+    [tickets, callbackRecords]
   );
 
-  const pendingTickets = tickets.filter(
-    (t) => !callbackRecords.some((c) => c.ticketId === t.id) && t.status === 'replied'
+  const pendingTickets = useMemo(
+    () => tickets.filter((t) => !callbackRecords.some((c) => c.ticketId === t.id) && (t.status === 'replied' || t.status === 'processing')),
+    [tickets, callbackRecords]
   );
 
   const displayTickets = activeTab === 'pending' ? pendingTickets : completedTickets;
+
+  const avgSatisfaction = useMemo(() => {
+    if (callbackRecords.length === 0) return '-';
+    const avg = callbackRecords.reduce((sum, c) => sum + c.satisfaction, 0) / callbackRecords.length;
+    return (avg * 20).toFixed(1) + '%';
+  }, [callbackRecords]);
+
+  const repeatComplaintCount = useMemo(
+    () => callbackRecords.filter((c) => c.isRepeatComplaint).length,
+    [callbackRecords]
+  );
 
   const getCallbackByTicketId = (ticketId: string) => {
     return callbackRecords.find((c) => c.ticketId === ticketId);
@@ -26,15 +43,18 @@ const Callback = () => {
     setTicketDrawerOpen(true);
   };
 
+  const handleStartCallback = (ticket: Ticket) => {
+    setCallbackTicket(ticket);
+    setCallbackModalOpen(true);
+  };
+
   const renderStars = (rating: number) => {
     return (
       <div className="flex items-center gap-0.5">
         {[1, 2, 3, 4, 5].map((star) => (
           <Star
             key={star}
-            className={`w-4 h-4 ${
-              star <= rating ? 'text-amber-400 fill-amber-400' : 'text-gray-300'
-            }`}
+            className={`w-4 h-4 ${star <= rating ? 'text-amber-400 fill-amber-400' : 'text-gray-300'}`}
           />
         ))}
       </div>
@@ -80,11 +100,7 @@ const Callback = () => {
             </div>
             <div>
               <p className="text-xs text-gray-500">平均满意度</p>
-              <p className="text-2xl font-bold text-gray-800">
-                {callbackRecords.length > 0
-                  ? (callbackRecords.reduce((sum, c) => sum + c.satisfaction, 0) / callbackRecords.length).toFixed(1)
-                  : '-'}
-              </p>
+              <p className="text-2xl font-bold text-gray-800">{avgSatisfaction}</p>
             </div>
           </div>
         </div>
@@ -95,9 +111,7 @@ const Callback = () => {
             </div>
             <div>
               <p className="text-xs text-gray-500">重复投诉</p>
-              <p className="text-2xl font-bold text-gray-800">
-                {callbackRecords.filter((c) => c.isRepeatComplaint).length}
-              </p>
+              <p className="text-2xl font-bold text-gray-800">{repeatComplaintCount}</p>
             </div>
           </div>
         </div>
@@ -118,9 +132,7 @@ const Callback = () => {
               待回访
               <span
                 className={`px-2 py-0.5 text-xs rounded-full ${
-                  activeTab === 'pending'
-                    ? 'bg-primary-100 text-primary-600'
-                    : 'bg-gray-100 text-gray-500'
+                  activeTab === 'pending' ? 'bg-primary-100 text-primary-600' : 'bg-gray-100 text-gray-500'
                 }`}
               >
                 {pendingTickets.length}
@@ -138,9 +150,7 @@ const Callback = () => {
               已回访
               <span
                 className={`px-2 py-0.5 text-xs rounded-full ${
-                  activeTab === 'completed'
-                    ? 'bg-primary-100 text-primary-600'
-                    : 'bg-gray-100 text-gray-500'
+                  activeTab === 'completed' ? 'bg-primary-100 text-primary-600' : 'bg-gray-100 text-gray-500'
                 }`}
               >
                 {completedTickets.length}
@@ -196,7 +206,10 @@ const Callback = () => {
 
                     <div className="ml-6 flex flex-col items-end gap-3">
                       {activeTab === 'pending' ? (
-                        <button className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors text-sm font-medium">
+                        <button
+                          onClick={() => handleStartCallback(ticket)}
+                          className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors text-sm font-medium"
+                        >
                           <Phone className="w-4 h-4" />
                           开始回访
                         </button>
@@ -207,9 +220,7 @@ const Callback = () => {
                               <span className="text-sm text-gray-500">满意度</span>
                               {renderStars(callback.satisfaction)}
                             </div>
-                            <p className="text-xs text-gray-400">
-                              回访时间：{callback.createdAt}
-                            </p>
+                            <p className="text-xs text-gray-400">回访时间：{callback.createdAt}</p>
                           </div>
                         )
                       )}
@@ -246,13 +257,20 @@ const Callback = () => {
           {displayTickets.length === 0 && (
             <div className="py-16 text-center">
               <MessageSquare className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-              <p className="text-gray-400">
-                {activeTab === 'pending' ? '暂无待回访工单' : '暂无已回访工单'}
-              </p>
+              <p className="text-gray-400">{activeTab === 'pending' ? '暂无待回访工单' : '暂无已回访工单'}</p>
             </div>
           )}
         </div>
       </div>
+
+      <CallbackModal
+        open={callbackModalOpen}
+        ticket={callbackTicket}
+        onClose={() => {
+          setCallbackModalOpen(false);
+          setCallbackTicket(null);
+        }}
+      />
     </div>
   );
 };

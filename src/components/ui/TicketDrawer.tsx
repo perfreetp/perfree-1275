@@ -1,9 +1,14 @@
+import { useState } from 'react';
 import { X, User, Phone, Train, MapPin, Clock, FileText, Paperclip, MessageSquare } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { StatusBadge, PriorityBadge, ChannelBadge, TypeBadge } from '@/components/ui/Badges';
+import ProcessTicketModal from './ProcessTicketModal';
+import ReassignTicketModal from './ReassignTicketModal';
 
 const TicketDrawer = () => {
   const { isTicketDrawerOpen, selectedTicket, setTicketDrawerOpen, getCallbacksByTicketId } = useAppStore();
+  const [processModalOpen, setProcessModalOpen] = useState(false);
+  const [reassignModalOpen, setReassignModalOpen] = useState(false);
 
   if (!isTicketDrawerOpen || !selectedTicket) return null;
 
@@ -197,14 +202,29 @@ const TicketDrawer = () => {
         </div>
 
         <div className="border-t border-gray-200 p-4 bg-gray-50 flex items-center justify-end gap-3">
-          <button className="px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+          <button
+            onClick={() => setReassignModalOpen(true)}
+            className="px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+          >
             转派工单
           </button>
-          <button className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 transition-colors">
+          <button
+            onClick={() => setProcessModalOpen(true)}
+            className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 transition-colors"
+          >
             处理工单
           </button>
         </div>
       </div>
+
+      <ProcessTicketModal
+        open={processModalOpen}
+        onClose={() => setProcessModalOpen(false)}
+      />
+      <ReassignTicketModal
+        open={reassignModalOpen}
+        onClose={() => setReassignModalOpen(false)}
+      />
     </>
   );
 };

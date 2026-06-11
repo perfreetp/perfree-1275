@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   BookOpen,
   Search,
@@ -17,14 +17,35 @@ const Standards = () => {
   const [activeTab, setActiveTab] = useState<TabType>('standards');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [standardSearch, setStandardSearch] = useState('');
+  const [templateSearch, setTemplateSearch] = useState('');
   const { serviceStandards, replyTemplates } = useAppStore();
 
   const categories = [...new Set(serviceStandards.map((s) => s.category))];
 
-  const filteredStandards =
-    selectedCategory === 'all'
-      ? serviceStandards
-      : serviceStandards.filter((s) => s.category === selectedCategory);
+  const filteredStandards = useMemo(() => {
+    return serviceStandards.filter((s) => {
+      if (selectedCategory !== 'all' && s.category !== selectedCategory) return false;
+      if (standardSearch) {
+        const keyword = standardSearch.toLowerCase();
+        return (
+          s.title.toLowerCase().includes(keyword) ||
+          s.content.toLowerCase().includes(keyword)
+        );
+      }
+      return true;
+    });
+  }, [serviceStandards, selectedCategory, standardSearch]);
+
+  const filteredTemplates = useMemo(() => {
+    if (!templateSearch) return replyTemplates;
+    const keyword = templateSearch.toLowerCase();
+    return replyTemplates.filter(
+      (t) =>
+        t.title.toLowerCase().includes(keyword) ||
+        t.content.toLowerCase().includes(keyword)
+    );
+  }, [replyTemplates, templateSearch]);
 
   const handleCopy = (content: string, id: string) => {
     navigator.clipboard.writeText(content);
@@ -111,7 +132,9 @@ const Standards = () => {
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
                   type="text"
-                  placeholder="搜索服务标准..."
+                  value={standardSearch}
+                  onChange={(e) => setStandardSearch(e.target.value)}
+                  placeholder="搜索服务标准标题或内容..."
                   className="w-full h-10 pl-10 pr-4 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
                 />
               </div>
@@ -141,6 +164,12 @@ const Standards = () => {
                     </div>
                   </div>
                 ))}
+                {filteredStandards.length === 0 && (
+                  <div className="py-16 text-center">
+                    <Search className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                    <p className="text-gray-400">暂无匹配的服务标准</p>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -150,13 +179,15 @@ const Standards = () => {
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
-                placeholder="搜索答复模板..."
+                value={templateSearch}
+                onChange={(e) => setTemplateSearch(e.target.value)}
+                placeholder="搜索答复模板标题或内容..."
                 className="w-full h-10 pl-10 pr-4 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500"
               />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {replyTemplates.map((template) => (
+              {filteredTemplates.map((template) => (
                 <div
                   key={template.id}
                   className="border border-gray-100 rounded-xl p-5 hover:border-primary-200 hover:shadow-sm transition-all group"
@@ -186,6 +217,12 @@ const Standards = () => {
                 </div>
               ))}
             </div>
+            {filteredTemplates.length === 0 && (
+              <div className="py-16 text-center">
+                <Search className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                <p className="text-gray-400">暂无匹配的答复模板</p>
+              </div>
+            )}
           </div>
         )}
       </div>

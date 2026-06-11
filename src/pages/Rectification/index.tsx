@@ -12,7 +12,8 @@ import {
   Calendar,
 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
-import type { RectificationStatus } from '@/types';
+import RectificationDetailModal from '@/components/ui/RectificationDetailModal';
+import type { RectificationStatus, RectificationTask } from '@/types';
 
 const statusConfig: Record<RectificationStatus, { label: string; color: string; bgColor: string }> = {
   pending: { label: '待整改', color: 'text-orange-600', bgColor: 'bg-orange-100' },
@@ -29,7 +30,7 @@ const columns: { key: RectificationStatus; title: string; icon: typeof Clock }[]
 ];
 
 const Rectification = () => {
-  const { rectificationTasks } = useAppStore();
+  const { rectificationTasks, setSelectedRectificationTask, setRectificationDetailOpen } = useAppStore();
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban');
   const [selectedTask, setSelectedTask] = useState<string | null>(null);
 
@@ -44,6 +45,11 @@ const Rectification = () => {
     return 'bg-green-500';
   };
 
+  const openTaskDetail = (task: RectificationTask) => {
+    setSelectedRectificationTask(task);
+    setRectificationDetailOpen(true);
+  };
+
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="flex items-center justify-between">
@@ -56,9 +62,7 @@ const Rectification = () => {
             <button
               onClick={() => setViewMode('kanban')}
               className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                viewMode === 'kanban'
-                  ? 'bg-white text-primary-600 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-700'
+                viewMode === 'kanban' ? 'bg-white text-primary-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
               }`}
             >
               看板视图
@@ -66,9 +70,7 @@ const Rectification = () => {
             <button
               onClick={() => setViewMode('list')}
               className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                viewMode === 'list'
-                  ? 'bg-white text-primary-600 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-700'
+                viewMode === 'list' ? 'bg-white text-primary-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
               }`}
             >
               列表视图
@@ -87,10 +89,7 @@ const Rectification = () => {
           const Icon = col.icon;
           const config = statusConfig[col.key];
           return (
-            <div
-              key={col.key}
-              className="bg-white rounded-xl shadow-card border border-gray-100 p-4"
-            >
+            <div key={col.key} className="bg-white rounded-xl shadow-card border border-gray-100 p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <div className={`w-8 h-8 rounded-lg ${config.bgColor} flex items-center justify-center`}>
@@ -122,11 +121,26 @@ const Rectification = () => {
                     >
                       <div className="flex items-start justify-between mb-2">
                         <span className="text-xs font-medium text-primary-600">{task.id}</span>
-                        <button className="p-1 rounded hover:bg-gray-100 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openTaskDetail(task);
+                          }}
+                          className="p-1 rounded hover:bg-gray-100 opacity-0 group-hover:opacity-100 transition-opacity"
+                          title="查看详情"
+                        >
                           <MoreHorizontal className="w-4 h-4 text-gray-400" />
                         </button>
                       </div>
-                      <h4 className="text-sm font-medium text-gray-800 mb-2">{task.title}</h4>
+                      <h4
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openTaskDetail(task);
+                        }}
+                        className="text-sm font-medium text-gray-800 mb-2 hover:text-primary-600 transition-colors"
+                      >
+                        {task.title}
+                      </h4>
                       <p className="text-xs text-gray-500 line-clamp-2 mb-3">{task.description}</p>
 
                       <div className="mb-3">
@@ -223,7 +237,9 @@ const Rectification = () => {
                         </div>
                       </td>
                       <td className="py-3 px-4">
-                        <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${config.bgColor} ${config.color}`}>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${config.bgColor} ${config.color}`}
+                        >
                           {config.label}
                         </span>
                       </td>
@@ -240,7 +256,10 @@ const Rectification = () => {
                       </td>
                       <td className="py-3 px-4 text-sm text-gray-500">{task.deadline}</td>
                       <td className="py-3 px-4">
-                        <button className="text-primary-600 hover:text-primary-700 text-sm font-medium flex items-center gap-1">
+                        <button
+                          onClick={() => openTaskDetail(task)}
+                          className="text-primary-600 hover:text-primary-700 text-sm font-medium flex items-center gap-1"
+                        >
                           详情
                           <ChevronRight className="w-4 h-4" />
                         </button>
@@ -263,6 +282,8 @@ const Rectification = () => {
           </p>
         </div>
       </div>
+
+      <RectificationDetailModal />
     </div>
   );
 };
